@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "X-Ray — Views, Reply Radar & Reply Coach for X",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Brings view counts back to your X home feed, a virality score, Reply Radar (hot posts to reply to now), and Reply Coach — AI reply drafts you approve before sending.",
   "permissions": ["storage"],
   "host_permissions": [

@@ -31,13 +31,26 @@
   function isRelevantUrl(url) {
     if (!url) return false;
     const s = String(url);
-    return s.indexOf('/i/api/graphql/') !== -1 || s.indexOf('/graphql/') !== -1;
+    return s.indexOf('/i/api/graphql/') !== -1 ||
+      s.indexOf('/graphql/') !== -1 ||
+      s.indexOf('graphql') !== -1 ||
+      s.indexOf('/2/timeline') !== -1;
+  }
+
+  function firstInt() {
+    for (let i = 0; i < arguments.length; i++) {
+      const v = toInt(arguments[i]);
+      if (v !== null) return v;
+    }
+    return null;
   }
 
   function pickTweet(obj) {
     // X has used a few shapes for user results; accept the common ones.
-    const legacy = obj.legacy && typeof obj.legacy === 'object' ? obj.legacy : null;
-    if (!legacy) return null;
+    // Some payloads (newer x-web responses) may omit `legacy` — keep going
+    // if the object still carries a rest_id and at least one count object.
+    const legacy = obj.legacy && typeof obj.legacy === 'object' ? obj.legacy : {};
+    if (!obj.legacy && !obj.views && !obj.ext_views && !obj.core) return null;
 
     const authorResult = obj.core && obj.core.user_results && obj.core.user_results.result;
     let authorHandle = null;
@@ -68,12 +81,12 @@
     const rec = {
       id: String(obj.rest_id),
       views,
-      likes: toInt(legacy.favorite_count),
-      replies: toInt(legacy.reply_count),
-      reposts: toInt(legacy.retweet_count),
-      quotes: toInt(legacy.quote_count),
-      bookmarks: toInt(legacy.bookmark_count),
-      createdAt: legacy.created_at || null,
+      likes: firstInt(legacy.favorite_count, obj.favorite_count),
+      replies: firstInt(legacy.reply_count, obj.reply_count),
+      reposts: firstInt(legacy.retweet_count, obj.retweet_count),
+      quotes: firstInt(legacy.quote_count, obj.quote_count),
+      bookmarks: firstInt(legacy.bookmark_count, obj.bookmark_count),
+      createdAt: legacy.created_at || obj.created_at || null,
       authorHandle,
       authorFollowers
     };
@@ -82,14 +95,14 @@
   }
 
   function walk(node, depth) {
-    if (!node || typeof node !== 'object' || depth > 24) return;
+    if (!node || typeof node !== 'object' || depth > 30) return;
     if (Array.isArray(node)) {
       for (let i = 0; i < node.length; i++) walk(node[i], depth + 1);
       return;
     }
     const keys = Object.keys(node);
-    // A tweet result object.
-    if (typeof node.rest_id === 'string' && node.legacy && typeof node.legacy === 'object') {
+    // A tweet result object. Accept objects with legacy OR a views/core shape.
+    if (typeof node.rest_id === 'string' && (node.legacy || (node.core && node.views))) {
       const rec = pickTweet(node);
       if (rec) {
         pendingTweets.set(rec.id, rec);
@@ -144,7 +157,7 @@
     window.fetch = function (input, init) {
       const p = origFetch.apply(this, arguments);
       try {
-        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        const url = typeof input === 'string' ? input : (input && (input.url || input.href)) || '';
         if (isRelevantUrl(url)) {
           p.then((res) => {
             try {
@@ -186,9 +199,16 @@
     };
   }
 
-  // Let the content script ask for a fresh flush (e.g. after it starts).
+  // Let the content script ask for a fresh flush (e.g. after it starts) and
+  // reply with a tiny pong so it can show diagnostics in the popup.
   window.addEventListener('message', (ev) => {
     const d = ev.data;
-    if (d && d.__xray && d.kind === 'ping') scheduleFlush();
+    if (!d || d.__xray !== true) return;
+    if (d.kind === 'ping') {
+      scheduleFlush();
+      try {
+        window.postMessage({ __xray: true, kind: 'pong', tweets: seenTweetIds.size, users: seenUsers.size }, '*');
+      } catch (e) {}
+    }
   });
 })();

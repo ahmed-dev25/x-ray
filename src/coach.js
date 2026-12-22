@@ -38,37 +38,58 @@
 
   // ---------- DOM: find open reply editors ----------
   function findEditors() {
-    return Array.from(document.querySelectorAll('[data-testid="tweetTextarea_0"]'));
+    const classic = Array.from(document.querySelectorAll('[data-testid="tweetTextarea_0"]'));
+    if (classic.length) return classic;
+    // New X frontend (xds): contenteditable textboxes in a reply/compose box.
+    return Array.from(document.querySelectorAll('[contenteditable="true"][role="textbox"]')).filter((el) => {
+      if (el.closest('nav, [role="navigation"]')) return false;
+      const hint = (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('data-placeholder') || '') + ' ' + (el.getAttribute('placeholder') || '');
+      if (/search/i.test(hint)) return false;
+      return /post|reply|tweet|happening/i.test(hint) || !!el.closest('[role="dialog"]');
+    });
   }
 
   function getStatusIdFromArticle(article) {
+    const dh = article.getAttribute && article.getAttribute('data-href');
+    if (dh) {
+      const dm = dh.match(/\/status\/(\d+)/);
+      if (dm) return dm[1];
+    }
+    const timeEl = article.querySelector('time');
+    if (timeEl) {
+      const t = timeEl.closest('a');
+      const tm = t && (t.getAttribute('href') || '').match(/\/status\/(\d+)/);
+      if (tm) return tm[1];
+    }
     const a = article.querySelector('a[href*="/status/"]');
     if (!a) return null;
     const m = (a.getAttribute('href') || '').match(/\/status\/(\d+)/);
     return m ? m[1] : null;
   }
 
+  const CARD_SEL = 'article[data-testid="tweet"], [role="article"][data-href*="/status/"]';
+
+  function getTextFromArticle(article) {
+    const t = article.querySelector('[data-testid="tweetText"], [id$="-text"]');
+    return t ? t.innerText.slice(0, 600) : '';
+  }
+
   function getEditorContext(editor) {
-    // Inline reply: the editor lives inside the tweet article being replied to.
-    const inlineArticle = editor.closest('article[data-testid="tweet"]');
+    // Inline reply: the editor lives inside the tweet card being replied to.
+    const inlineArticle = editor.closest(CARD_SEL);
     if (inlineArticle) {
       const id = getStatusIdFromArticle(inlineArticle);
-      const t = inlineArticle.querySelector('[data-testid="tweetText"]');
       const h = getHandleFromArticle(inlineArticle);
-      if (id) return { id, text: t ? t.innerText.slice(0, 600) : '', handle: h, article: inlineArticle };
+      if (id) return { id, text: getTextFromArticle(inlineArticle), handle: h, article: inlineArticle };
     }
-    // Status page / modal: editor is outside the article; use the URL id.
+    // Status page / modal: editor is outside the card; use the URL id.
     const m = (location.pathname || '').match(/\/status\/(\d+)/);
     if (m) {
       const id = m[1];
-      const articles = Array.from(document.querySelectorAll('article[data-testid="tweet"]'));
-      const art = articles.find((a) => {
-        const link = a.querySelector('a[href*="/status/"]');
-        return link && (link.getAttribute('href') || '').indexOf('/status/' + id) !== -1;
-      }) || articles[0];
+      const articles = Array.from(document.querySelectorAll(CARD_SEL));
+      const art = articles.find((a) => getStatusIdFromArticle(a) === id) || articles[0];
       if (art) {
-        const t = art.querySelector('[data-testid="tweetText"]');
-        return { id, text: t ? t.innerText.slice(0, 600) : '', handle: getHandleFromArticle(art), article: art };
+        return { id, text: getTextFromArticle(art), handle: getHandleFromArticle(art), article: art };
       }
       return { id, text: '', handle: null, article: null };
     }
@@ -76,7 +97,12 @@
   }
 
   function getHandleFromArticle(article) {
-    const box = article.querySelector('[data-testid="User-Name"]') || article;
+    const dh = article.getAttribute && article.getAttribute('data-href');
+    if (dh) {
+      const dm = dh.match(/^\/([A-Za-z0-9_]{1,15})\/status\//);
+      if (dm) return dm[1].toLowerCase();
+    }
+    const box = article.querySelector('[id$="-author"]') || article.querySelector('[data-testid="User-Name"]') || article;
     const links = box.querySelectorAll('a[href^="/"]');
     for (const a of links) {
       const href = a.getAttribute('href') || '';
@@ -92,7 +118,7 @@
     try {
       if (window.__xrayFollowers && window.__xrayFollowers.has(handle)) return window.__xrayFollowers.get(handle);
     } catch (e) {}
-    const article = Array.from(document.querySelectorAll('article[data-testid="tweet"]')).find((a) => getHandleFromArticle(a) === handle);
+    const article = Array.from(document.querySelectorAll(CARD_SEL)).find((a) => getHandleFromArticle(a) === handle);
     if (!article) return null;
     const chip = article.querySelector('.xr-followers, .xr-compact');
     if (!chip) return null;
@@ -124,12 +150,31 @@
   }
 
   // ---------- UI ----------
+  function isSendButton(el) {
+    if (!el || !el.tagName) return false;
+    const tid = el.getAttribute('data-testid') || '';
+    if (tid === 'tweetButtonInline' || tid === 'tweetButton') return true;
+    const txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!/^(Reply|Post)$/i.test(txt)) return false;
+    if (el.closest('nav, header, [role="navigation"], [role="banner"]')) return false;
+    return true;
+  }
+
+  function getSendButton(box) {
+    const direct = box.querySelector('[data-testid="tweetButtonInline"], [data-testid="tweetButton"]');
+    if (direct) return direct;
+    const cands = Array.from(box.querySelectorAll('button, [role="button"]'));
+    for (const b of cands) if (isSendButton(b)) return b;
+    return null;
+  }
+
   function findComposerBox(editor) {
-    let box = editor.closest('[data-testid="tweetTextarea_0RichTextInputContainer"]') || editor;
-    // Climb until we include the reply button (tweetButtonInline / tweetButton).
+    const box = editor.closest('[data-testid="tweetTextarea_0RichTextInputContainer"]') || editor;
+    // Climb until we include the reply button (classic testids, or Reply/Post button in the new UI).
     let node = box;
-    for (let i = 0; i < 7 && node.parentElement; i++) {
-      if (node.querySelector('[data-testid="tweetButtonInline"], [data-testid="tweetButton"]')) return node;
+    for (let i = 0; i < 9 && node.parentElement; i++) {
+      if (getSendButton(node)) return node;
+      if (node.parentElement === document.body) break;
       node = node.parentElement;
     }
     return box;
@@ -156,7 +201,7 @@
   }
 
   function pressSend(box) {
-    const btn = box.querySelector('[data-testid="tweetButtonInline"], [data-testid="tweetButton"]');
+    const btn = getSendButton(box);
     if (!btn) return false;
     if (btn.getAttribute('aria-disabled') === 'true' || btn.disabled) return false;
     btn.click();

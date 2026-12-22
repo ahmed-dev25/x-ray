@@ -2,6 +2,8 @@
 
 A Chrome extension (Manifest V3) that brings **view counts back to the X home feed** — and adds a **virality score**, an **underdog highlight**, **Reply Radar** (which fresh posts are heating up *before* the replies pile on), and **Reply Coach** (AI reply drafts you approve before sending).
 
+> **v0.5.1** — supports X's new xds feed cards (`[role="article"][data-href]`) alongside classic `article[data-testid="tweet"]` cards, reads counts from `aria-label` as a fallback, and adds popup diagnostics (tweet cards found / payload hook on/off).
+
 > X hid views on home-feed posts. Everyone trying to grow is flying blind. X-Ray puts the number back, plus context: **views ÷ author followers**, **views per hour**, **follower badge**, and a **Reply Radar** that finds posts where an early reply will actually be seen.
 
 ## 🤖 Reply Coach (AI drafts, you press Send) — v0.5.0
@@ -120,6 +122,7 @@ node test/hook-test.mjs
 
 - Runs only on x.com / twitter.com.
 - Reads the GraphQL responses the page already fetched; it makes no requests to X of its own.
+- Works with both X web frontends: the classic feed cards (`article[data-testid="tweet"]`) and the newer xds cards (`[role="article"][data-href]`), where counts are also read from the `aria-label` on the action row as a fallback.
 - Feature toggles live in `chrome.storage.sync`; Reply Coach settings (API key, endpoint, model, persona) live in `chrome.storage.local` and are never synced.
 - Reply Coach is the only network call X-Ray makes, and it goes straight to the endpoint you configure. No X-Ray server, no analytics, no accounts.
 - Nothing is sent to X unless you click **Send** on the card (which inserts the draft and clicks X's own Reply button). No auto-follow, no auto-reply, no background loops.

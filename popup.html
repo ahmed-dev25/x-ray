@@ -19,6 +19,8 @@
   .stat { background: #1a212d; border: 1px solid #2a3342; border-radius: 10px; padding: 8px 10px; }
   .stat b { display: block; font-size: 18px; color: #fff; }
   .stat small { color: #8a93a3; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .diag { margin: -6px 0 12px; font-size: 10.5px; line-height: 1.4; color: #8a93a3; }
+  .diag b { color: #c9d1de; font-weight: 600; }
   .toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid #222b38; }
   .toggle label { cursor: pointer; }
   .toggle .hint { display: block; font-size: 11px; color: #8a93a3; }
@@ -39,7 +41,7 @@
 <body>
   <div class="head">
     <div class="brand">X-<span>Ray</span></div>
-    <div class="ver">v0.5.0</div>
+    <div class="ver">v0.5.1</div>
   </div>
 
   <div class="stats">
@@ -47,6 +49,7 @@
     <div class="stat"><b id="authors">—</b><small>authors</small></div>
     <div class="stat"><b id="badges">—</b><small>badges</small></div>
   </div>
+  <div class="diag" id="diag">checking page…</div>
 
   <div class="toggle">
     <label for="compact">Compact mode <span class="hint">One pill per post: views + virality. Hover for all stats.</span></label>

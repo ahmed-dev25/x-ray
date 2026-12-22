@@ -48,7 +48,8 @@
   }
 
   // Ask the active tab's content script for live stats.
-  function loadStats() {
+  function loadStats(attempt) {
+    attempt = attempt || 0;
     if (!chrome.tabs || !chrome.tabs.query) return;
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const tab = tabs && tabs[0];
@@ -57,11 +58,20 @@
         chrome.tabs.sendMessage(tab.id, { type: 'xray-stats' }, (resp) => {
           if (chrome.runtime.lastError || !resp || !resp.ok) {
             $('note').innerHTML = 'Open <b>x.com</b> (and reload the page once after installing) to activate.';
+            if ($('diag')) $('diag').textContent = 'X-Ray is not running on this tab.';
             return;
           }
           $('posts').textContent = resp.posts;
           $('authors').textContent = resp.authors;
           $('badges').textContent = resp.badges;
+          const h = resp.hook || {};
+          if (!h.hook && attempt < 2) { setTimeout(() => loadStats(attempt + 1), 350); }
+          if ($('diag')) {
+            const parts = [];
+            parts.push('tweet cards found: <b>' + (resp.cards || 0) + '</b>');
+            parts.push('payload hook: ' + (h.hook ? '<b>on</b> (' + (h.seenTweets || 0) + ' tweets / ' + (h.seenUsers || 0) + ' authors)' : '<b>not seen</b>'));
+            $('diag').innerHTML = parts.join(' · ');
+          }
           if (resp.settings) {
             for (const k of KEYS) if ($(k)) $(k).checked = !!resp.settings[k];
           }
