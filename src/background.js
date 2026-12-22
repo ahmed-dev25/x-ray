@@ -17,6 +17,42 @@ const TONE_RULES = {
   story: 'Write ONE short reply sharing a brief, specific personal experience related to the post, in the persona\'s voice. One or two sentences, max 25 words.'
 };
 
+// OpenCode Go requires a stable session header per conversation (since Sep 2026).
+function isOpenCodeEndpoint(url) {
+  try { return /(^|\.)opencode\.ai$/i.test(new URL(url).hostname); }
+  catch (e) { return /opencode\.ai/i.test(String(url || '')); }
+}
+
+function getInstallSessionId() {
+  return new Promise((resolve) => {
+    try {
+      chrome.storage.local.get({ xraySessionId: '' }, (res) => {
+        let sid = res && res.xraySessionId;
+        if (!sid) {
+          const rand = (typeof crypto !== 'undefined' && crypto.randomUUID)
+            ? crypto.randomUUID()
+            : (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
+          sid = 'xray-' + rand;
+          try { chrome.storage.local.set({ xraySessionId: sid }); } catch (e) {}
+        }
+        resolve(sid);
+      });
+    } catch (e) {
+      resolve('xray-' + Date.now().toString(36));
+    }
+  });
+}
+
+function shortError(status, body) {
+  let msg = '';
+  try {
+    const j = JSON.parse(body);
+    if (j && j.error) msg = typeof j.error === 'string' ? j.error : (j.error.message || j.error.type || '');
+    else if (j && j.message) msg = j.message;
+  } catch (e) { msg = String(body || '').slice(0, 140); }
+  return 'HTTP ' + status + (msg ? ': ' + String(msg).slice(0, 180) : '');
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.type !== 'xray-coach-draft') return;
   chrome.storage.local.get(DEFAULTS, async (cfg) => {
@@ -36,6 +72,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
       const headers = { 'Content-Type': 'application/json' };
       if (cfg.apiKey) headers.Authorization = 'Bearer ' + cfg.apiKey;
+      if (isOpenCodeEndpoint(cfg.endpoint)) {
+        headers['x-opencode-session'] = msg.sessionId || await getInstallSessionId();
+        headers['x-opencode-client'] = 'xray';
+      }
       const res = await fetch(cfg.endpoint, {
         method: 'POST',
         headers,
@@ -51,7 +91,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       });
       if (!res.ok) {
         const t = await res.text().catch(() => '');
-        sendResponse({ ok: false, error: 'HTTP ' + res.status + (t ? ': ' + t.slice(0, 140) : '') });
+        sendResponse({ ok: false, error: shortError(res.status, t) });
         return;
       }
       const j = await res.json();

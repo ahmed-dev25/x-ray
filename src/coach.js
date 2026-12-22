@@ -156,6 +156,7 @@
           tweetText: ctx.text,
           authorHandle: ctx.handle,
           authorFollowers: getFollowers(ctx.handle),
+          sessionId: 'xray-' + ctx.id,
           tone
         }, (resp) => {
           if (chrome.runtime.lastError) { resolve({ ok: false, error: chrome.runtime.lastError.message }); return; }

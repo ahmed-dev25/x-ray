@@ -2,6 +2,8 @@
 
 A Chrome extension (Manifest V3) that brings **view counts back to the X home feed** — and adds a **virality score**, an **underdog highlight**, **Reply Radar** (which fresh posts are heating up *before* the replies pile on), and **Reply Coach** (AI reply drafts you approve before sending).
 
+> **v0.5.3** — Reply Coach sends OpenCode Go's required headers (`x-opencode-session` — stable per post, `x-opencode-client: xray`) so drafts work on `opencode.ai/inference/go`; error messages are shortened (no raw JSON in the card).
+
 > **v0.5.2** — Reply Coach support for the new X frontend: finds reply boxes that are contenteditable OR `<textarea>` (with or without `role="textbox"`), fills them with the native value setter, and falls back to the first tweet text on post-detail pages. Popup diagnostics now also show `reply editors: N`.
 
 > **v0.5.1** — supports X's new xds feed cards (`[role="article"][data-href]`) alongside classic `article[data-testid="tweet"]` cards, reads counts from `aria-label` as a fallback, and adds popup diagnostics (tweet cards found / payload hook on/off).
