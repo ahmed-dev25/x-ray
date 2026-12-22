@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "X-Ray — Views, Reply Radar & Reply Coach for X",
+  "version": "0.5.0",
+  "description": "Brings view counts back to your X home feed, a virality score, Reply Radar (hot posts to reply to now), and Reply Coach — AI reply drafts you approve before sending.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://x.com/*",
+    "https://twitter.com/*",
+    "https://opencode.ai/*",
+    "https://api.openai.com/*",
+    "https://openrouter.ai/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["src/page-hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["src/content.js", "src/coach.js"],
+      "css": ["src/content.css"],
+      "run_at": "document_idle",
+      "world": "ISOLATED"
+    }
+  ],
+  "action": {
+    "default_title": "X-Ray",
+    "default_popup": "popup.html"
+  }
+}

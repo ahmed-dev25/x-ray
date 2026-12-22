@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>X-Ray</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    width: 300px; margin: 0; padding: 16px; max-height: 600px; overflow-y: auto;
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #10141b; color: #f5f7fa;
+  }
+  .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .brand { font-size: 17px; font-weight: 800; letter-spacing: 0.2px; }
+  .brand span { color: #ffc24a; }
+  .ver { font-size: 11px; color: #8a93a3; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .stat { background: #1a212d; border: 1px solid #2a3342; border-radius: 10px; padding: 8px 10px; }
+  .stat b { display: block; font-size: 18px; color: #fff; }
+  .stat small { color: #8a93a3; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid #222b38; }
+  .toggle label { cursor: pointer; }
+  .toggle .hint { display: block; font-size: 11px; color: #8a93a3; }
+  input[type="checkbox"] { width: 34px; height: 20px; accent-color: #ff7a45; cursor: pointer; }
+  .sep { margin: 10px 0 2px; padding-top: 10px; border-top: 1px solid #222b38; font-size: 10.5px; color: #8a93a3; text-transform: uppercase; letter-spacing: 0.5px; }
+  .note { margin-top: 12px; padding-top: 10px; border-top: 1px solid #222b38; font-size: 11px; color: #8a93a3; }
+  .note b { color: #c9d1de; font-weight: 600; }
+  input[type="text"], input[type="password"], textarea {
+    width: 100%; margin-top: 4px; padding: 6px 8px; border-radius: 7px;
+    border: 1px solid #2a3342; background: #0c1017; color: #f5f7fa; font: 12px/1.35 inherit;
+  }
+  textarea { resize: vertical; min-height: 54px; }
+  .field { margin: 8px 0 2px; font-size: 11.5px; color: #c9d1de; }
+  .field small { display: block; color: #8a93a3; font-size: 10.5px; margin-top: 2px; }
+  .saved { color: #4adeaa; font-size: 10.5px; margin-left: 6px; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="brand">X-<span>Ray</span></div>
+    <div class="ver">v0.5.0</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b id="posts">—</b><small>posts seen</small></div>
+    <div class="stat"><b id="authors">—</b><small>authors</small></div>
+    <div class="stat"><b id="badges">—</b><small>badges</small></div>
+  </div>
+
+  <div class="toggle">
+    <label for="compact">Compact mode <span class="hint">One pill per post: views + virality. Hover for all stats.</span></label>
+    <input type="checkbox" id="compact" checked>
+  </div>
+  <div class="toggle">
+    <label for="views">View counts <span class="hint">Bring back the hidden number</span></label>
+    <input type="checkbox" id="views" checked>
+  </div>
+  <div class="toggle">
+    <label for="virality">Virality score <span class="hint">Views ÷ author followers</span></label>
+    <input type="checkbox" id="virality" checked>
+  </div>
+  <div class="toggle">
+    <label for="velocity">Views per hour <span class="hint">How fast it's moving now</span></label>
+    <input type="checkbox" id="velocity" checked>
+  </div>
+  <div class="toggle">
+    <label for="followers">Follower badge <span class="hint">Author followers inline</span></label>
+    <input type="checkbox" id="followers" checked>
+  </div>
+  <div class="toggle">
+    <label for="radar">Reply Radar <span class="hint">🎯 Panel of hot posts to reply to now</span></label>
+    <input type="checkbox" id="radar" checked>
+  </div>
+  <div class="toggle">
+    <label for="underdog">Underdog highlight <span class="hint">&lt;5K followers, 10K+ views</span></label>
+    <input type="checkbox" id="underdog" checked>
+  </div>
+
+  <div class="sep">Metric chips — show any count X hides</div>
+  <div class="toggle">
+    <label for="likes">Like counts <span class="hint">Turn on when X hides likes</span></label>
+    <input type="checkbox" id="likes">
+  </div>
+  <div class="toggle">
+    <label for="replies">Reply counts <span class="hint">Show replies inline</span></label>
+    <input type="checkbox" id="replies">
+  </div>
+  <div class="toggle">
+    <label for="reposts">Repost counts <span class="hint">Show reposts inline</span></label>
+    <input type="checkbox" id="reposts">
+  </div>
+  <div class="toggle">
+    <label for="bookmarks">Bookmark counts <span class="hint">Show bookmarks inline</span></label>
+    <input type="checkbox" id="bookmarks">
+  </div>
+
+  <div class="sep">Reply Coach — AI reply drafts (you press Send)</div>
+  <div class="toggle">
+    <label for="coach">Reply Coach <span class="hint">Auto-draft a reply when you open a post</span></label>
+    <input type="checkbox" id="coach" checked>
+  </div>
+  <div class="field">API key <small>Your own OpenCode Go key (oc_sk_…) or any OpenAI-compatible key. Stored locally on this device.</small>
+    <input type="password" id="coachKey" placeholder="oc_sk_…" autocomplete="off">
+  </div>
+  <div class="field">Endpoint <small>OpenCode Go default. For Ollama use http://localhost:11434/v1/chat/completions</small>
+    <input type="text" id="coachEndpoint" spellcheck="false">
+  </div>
+  <div class="field">Model <small>e.g. deepseek-v4.1-flash, or qwen3.5:9b for Ollama</small>
+    <input type="text" id="coachModel" spellcheck="false">
+  </div>
+  <div class="field">Your voice / persona <small>Used in every draft. Keep it short and in your own words.</small>
+    <textarea id="coachPersona" rows="3"></textarea>
+  </div>
+  <div class="note" id="note">Open <b>x.com</b> — data is read passively from X's own requests. Your key only goes to the endpoint above.</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
