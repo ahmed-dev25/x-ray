@@ -2,6 +2,8 @@
 
 A Chrome extension (Manifest V3) that brings **view counts back to the X home feed** — and adds a **virality score**, an **underdog highlight**, **Reply Radar** (which fresh posts are heating up *before* the replies pile on), and **Reply Coach** (AI reply drafts you approve before sending).
 
+> **v0.5.2** — Reply Coach support for the new X frontend: finds reply boxes that are contenteditable OR `<textarea>` (with or without `role="textbox"`), fills them with the native value setter, and falls back to the first tweet text on post-detail pages. Popup diagnostics now also show `reply editors: N`.
+
 > **v0.5.1** — supports X's new xds feed cards (`[role="article"][data-href]`) alongside classic `article[data-testid="tweet"]` cards, reads counts from `aria-label` as a fallback, and adds popup diagnostics (tweet cards found / payload hook on/off).
 
 > X hid views on home-feed posts. Everyone trying to grow is flying blind. X-Ray puts the number back, plus context: **views ÷ author followers**, **views per hour**, **follower badge**, and a **Reply Radar** that finds posts where an early reply will actually be seen.

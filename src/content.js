@@ -578,6 +578,7 @@
         badges: document.querySelectorAll('[data-xr-row="1"]').length,
         cards: findCards().length,
         hook: hookInfo,
+        coach: window.__xrayCoachInfo || null,
         radar: Array.from(radarData.values()).filter((it) => it.tier).length,
         settings
       });

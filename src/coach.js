@@ -38,15 +38,27 @@
 
   // ---------- DOM: find open reply editors ----------
   function findEditors() {
-    const classic = Array.from(document.querySelectorAll('[data-testid="tweetTextarea_0"]'));
-    if (classic.length) return classic;
-    // New X frontend (xds): contenteditable textboxes in a reply/compose box.
-    return Array.from(document.querySelectorAll('[contenteditable="true"][role="textbox"]')).filter((el) => {
-      if (el.closest('nav, [role="navigation"]')) return false;
-      const hint = (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('data-placeholder') || '') + ' ' + (el.getAttribute('placeholder') || '');
-      if (/search/i.test(hint)) return false;
-      return /post|reply|tweet|happening/i.test(hint) || !!el.closest('[role="dialog"]');
+    const out = [];
+    const seen = new Set();
+    const add = (el) => { if (el && !seen.has(el)) { seen.add(el); out.push(el); } };
+    document.querySelectorAll('[data-testid="tweetTextarea_0"]').forEach(add);
+    // New X frontend (xds): reply boxes can be contenteditable OR a real <textarea>, with
+    // or without role="textbox". Accept any composer-like editor outside nav/header.
+    const cands = document.querySelectorAll('[contenteditable="true"], [contenteditable=""], [role="textbox"], textarea');
+    cands.forEach((el) => {
+      if (el.closest('nav, header, [role="navigation"], [role="banner"]')) return;
+      const tag = el.tagName;
+      const hint = [el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('data-placeholder'), el.getAttribute('data-testid')]
+        .filter(Boolean).join(' ').toLowerCase();
+      if (/\bsearch\b/.test(hint)) return;
+      if (tag === 'TEXTAREA') {
+        if (/\b(message|chat|filter)\b/.test(hint) && !/reply|post|tweet|comment/.test(hint)) return;
+        add(el);
+        return;
+      }
+      add(el);
     });
+    return out;
   }
 
   function getStatusIdFromArticle(article) {
@@ -71,7 +83,8 @@
 
   function getTextFromArticle(article) {
     const t = article.querySelector('[data-testid="tweetText"], [id$="-text"]');
-    return t ? t.innerText.slice(0, 600) : '';
+    if (t) return t.innerText.slice(0, 600);
+    return (article.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 600);
   }
 
   function getEditorContext(editor) {
@@ -91,7 +104,10 @@
       if (art) {
         return { id, text: getTextFromArticle(art), handle: getHandleFromArticle(art), article: art };
       }
-      return { id, text: '', handle: null, article: null };
+      // Fallback: post detail page where the focal card uses another wrapper — take the first tweet text.
+      const t = document.querySelector('[data-testid="tweetText"], [id$="-text"]');
+      const hm = (location.pathname || '').match(/^\/([A-Za-z0-9_]{1,15})\/status\//);
+      return { id, text: t ? t.innerText.slice(0, 600) : '', handle: hm ? hm[1].toLowerCase() : null, article: null };
     }
     return null;
   }
@@ -183,6 +199,14 @@
   function insertDraft(editor, text) {
     try {
       editor.focus();
+      if (editor.tagName === 'TEXTAREA' || editor.tagName === 'INPUT') {
+        const proto = editor.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+        if (desc && desc.set) desc.set.call(editor, text); else editor.value = text;
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+        editor.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      }
       const sel = window.getSelection();
       const range = document.createRange();
       range.selectNodeContents(editor);
@@ -347,10 +371,15 @@
   }
 
   // ---------- sweep: attach a card to every open reply editor ----------
+  let lastCoachSkip = '';
   function sweep() {
     sweepTimer = null;
-    if (!settings.coach) return;
+    if (!settings.coach) {
+      window.__xrayCoachInfo = { enabled: false, editors: 0, cards: document.querySelectorAll('.xr-coach').length, skip: 'disabled' };
+      return;
+    }
     const editors = findEditors();
+    lastCoachSkip = '';
     for (const editor of editors) {
       try {
         const existing = attached.get(editor);
@@ -359,7 +388,8 @@
           continue;
         }
         const ctx = getEditorContext(editor);
-        if (!ctx || !ctx.id || !ctx.text) continue;
+        if (!ctx || !ctx.id) { lastCoachSkip = 'no post context'; continue; }
+        if (!ctx.text) { lastCoachSkip = 'no post text'; continue; }
         // Remove stale cards for this same editor element.
         const box = findComposerBox(editor);
         const old = box.querySelector(':scope > .xr-coach');
@@ -369,8 +399,14 @@
         if (anchor.parentElement) anchor.parentElement.insertBefore(card, anchor);
         else box.insertBefore(card, box.firstChild);
         attached.set(editor, { id: ctx.id, card });
-      } catch (e) { /* skip */ }
+      } catch (e) { lastCoachSkip = 'error: ' + String(e && e.message ? e.message : e).slice(0, 60); }
     }
+    window.__xrayCoachInfo = {
+      enabled: true,
+      editors: editors.length,
+      cards: document.querySelectorAll('.xr-coach').length,
+      skip: lastCoachSkip
+    };
   }
 
   function scheduleSweep(delay) {

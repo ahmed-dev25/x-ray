@@ -70,6 +70,8 @@
             const parts = [];
             parts.push('tweet cards found: <b>' + (resp.cards || 0) + '</b>');
             parts.push('payload hook: ' + (h.hook ? '<b>on</b> (' + (h.seenTweets || 0) + ' tweets / ' + (h.seenUsers || 0) + ' authors)' : '<b>not seen</b>'));
+            const c = resp.coach || {};
+            parts.push('reply editors: <b>' + (c.editors || 0) + '</b>' + (c.editors && c.skip ? ' (' + c.skip + ')' : ''));
             $('diag').innerHTML = parts.join(' · ');
           }
           if (resp.settings) {
